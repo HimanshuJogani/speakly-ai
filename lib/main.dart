@@ -1,122 +1,227 @@
 import 'package:flutter/material.dart';
-
+import 'package:speech_to_text/speech_recognition_result.dart' as stt;
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:flutter_tts/flutter_tts.dart';
 void main() {
-  runApp(const MyApp());
+  runApp(const HumanLikeAIApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class HumanLikeAIApp extends StatelessWidget {
+  const HumanLikeAIApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: HumanLikeChatScreen(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class HumanLikeChatScreen extends StatefulWidget {
+  const HumanLikeChatScreen({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HumanLikeChatScreen> createState() => _HumanLikeChatScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _HumanLikeChatScreenState extends State<HumanLikeChatScreen> {
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  final FlutterTts _tts = FlutterTts();
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+  bool _isListening = false;
+  bool _isBotSpeaking = false;
+  String _lastWords = '';
+  int _consecutiveWordsDetected = 0;
+  bool _shouldListen = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeTTS();
+  }
+
+  void _initializeTTS() {
+    _tts.setStartHandler(() {
+      setState(() => _isBotSpeaking = true);
     });
+
+    _tts.setCompletionHandler(() {
+      setState(() => _isBotSpeaking = false);
+      _startListening(); // Resume listening automatically
+    });
+
+    _tts.setCancelHandler(() {
+      setState(() => _isBotSpeaking = false);
+      _startListening(); // Resume listening immediately after interrupt
+    });
+  }
+
+Future<void> _startListening() async {
+  if (!_shouldListen) return;
+
+  bool available = await _speech.initialize(
+    onStatus: (status) async {
+      if (status == 'notListening' && !_isBotSpeaking && _shouldListen) {
+        await _startListening(); // Only restart if allowed
+      }
+    },
+    onError: (error) {
+      debugPrint('Speech error: $error');
+    },
+  );
+
+  if (available && _shouldListen) {
+    setState(() => _isListening = true);
+    await _speech.listen(
+      onResult: _onSpeechResult,
+      listenFor: const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 3),
+      partialResults: true,
+      cancelOnError: false,
+    );
+  }
+}
+
+Future<void> _stopListening() async {
+  _shouldListen = false; // Stop auto-restart
+  await _speech.stop();
+  setState(() => _isListening = false);
+}
+
+  Future<void> _onSpeechResult(stt.SpeechRecognitionResult result) async {
+    _lastWords = result.recognizedWords;
+
+    // Check if user speaks while bot is speaking (interrupt)
+    if (_isBotSpeaking && _lastWords.isNotEmpty) {
+      _consecutiveWordsDetected++;
+
+      if (_consecutiveWordsDetected >= 2 ||
+          _lastWords.split(' ').length >= 3) {
+        await _tts.stop(); // interrupt the bot
+        _consecutiveWordsDetected = 0;
+        _respondToUser(_lastWords); // process user query immediately
+      }
+    } else if (!_isBotSpeaking && result.finalResult) {
+      _respondToUser(_lastWords);
+    }
+  }
+
+  Future<void> _respondToUser(String userSpeech) async {
+    if (userSpeech.isEmpty) return;
+
+    setState(() => _isListening = false);
+    await _speech.stop();
+
+    // Simple mock AI response
+    String botResponse = _generateBotReply(userSpeech);
+
+    // Speak response
+    await _tts.speak(botResponse);
+  }
+
+  String _generateBotReply(String userText) {
+    userText = userText.toLowerCase();
+
+    if (userText.contains("hello")) {
+      return "Hi there! How are you today?";
+    } else if (userText.contains("how are you")) {
+      return "I’m great! Just excited to chat with you.";
+    } else if (userText.contains("name")) {
+      return "I’m your AI assistant built in Flutter.";
+    } else if (userText.contains("bye")) {
+      return "Goodbye! Talk to you soon.";
+    } else {
+      return "Interesting! Tell me more about that.";
+    }
+  }
+
+  Future<void> _startConversation() async {
+    _shouldListen = true;
+    await _startListening();
+  }
+
+Future<void> _stopConversation() async {
+  _shouldListen = false;
+  await _tts.stop();
+  await _stopListening();
+  setState(() {
+    _isListening = false;
+    _isBotSpeaking = false;
+  });
+}
+
+  @override
+  void dispose() {
+    _speech.stop();
+    _tts.stop();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        title: const Text('Human-like Conversational AI'),
+        backgroundColor: Colors.deepPurpleAccent,
       ),
       body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _isListening
+                    ? "Listening..."
+                    : _isBotSpeaking
+                        ? "Speaking..."
+                        : "Idle",
+                style: TextStyle(
+                  color: _isListening
+                      ? Colors.greenAccent
+                      : _isBotSpeaking
+                          ? Colors.orangeAccent
+                          : Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 40),
+              ElevatedButton.icon(
+                onPressed: _isListening || _isBotSpeaking
+                    ? _stopConversation
+                    : _startConversation,
+                icon: Icon(
+                  _isListening || _isBotSpeaking
+                      ? Icons.stop_circle_outlined
+                      : Icons.mic,
+                  size: 28,
+                ),
+                label: Text(
+                  _isListening || _isBotSpeaking ? "Stop" : "Start",
+                  style: const TextStyle(fontSize: 20),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurpleAccent,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 50),
+              Text(
+                "Last Heard: $_lastWords",
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
     );
   }
 }

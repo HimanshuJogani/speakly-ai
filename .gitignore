@@ -1,0 +1,90 @@
+# Flutter/Dart related
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+flutter_*.png
+!**/ios/**/default.pbxuser
+!**/ios/**/default.perspectivev3
+
+# Generated plugin registrant
+lib/generated_plugin_registrant.dart
+
+# Symbolication and obfuscation
+app.*.symbols
+
+# Android related
+**/android/**/gradle-wrapper.jar
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/android/key.properties
+**/android/*.iml
+**/android/.idea/
+**/android/.cxx/
+**/android/build/
+
+# iOS/macOS related
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/.symlinks/
+**/ios/Pods/
+**/ios/build/
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/*.xcworkspace
+**/ios/Podfile.lock
+**/macos/Pods/
+**/macos/Podfile.lock
+**/macos/build/
+
+# Web related
+**/web/.dart_tool/
+**/web/build/
+
+# Windows related
+**/windows/build/
+**/windows/Runner/GeneratedPluginRegistrant.*
+
+# Linux related
+**/linux/build/
+**/linux/Runner/GeneratedPluginRegistrant.*
+
+# VS Code
+.vscode/
+.idea/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Xcode
+**/ios/Runner.xcworkspace/
+**/ios/Runner.xcodeproj/project.xcworkspace/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.swp
+*.lock
+
+# Coverage
+coverage/
+
+# Firebase related
+google-services.json
+GoogleService-Info.plist
+.DS_Store
